@@ -1,0 +1,1555 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Gift Cards" />
+  <title>Gift Card Vault</title>
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Inter Font -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <!-- JsBarcode for scannable barcodes -->
+  <script src="https://cdn.jsdelivr.net/npm/jsbarcode@3.11.6/dist/JsBarcode.all.min.js"></script>
+
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', '-apple-system', 'BlinkMacSystemFont', 'sans-serif'],
+          },
+          colors: {
+            surface: '#121216',
+            card: '#1a1a22',
+            border: '#2a2a36',
+          }
+        }
+      }
+    };
+  </script>
+
+  <style>
+    /* =========================================================================
+       FALLBACK BASE STYLES (Ensures crisp dark-mode UI even if Tailwind CDN
+       is slow or blocked in iOS Files viewer / offline mode)
+       ========================================================================= */
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      background-color: #09090b;
+      color: #f4f4f5;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      -webkit-tap-highlight-color: transparent;
+      overscroll-behavior-y: none;
+      line-height: 1.4;
+    }
+
+    /* Safety guard: prevent any icon SVG from ever blowing up full screen */
+    svg.icon-svg {
+      display: inline-block;
+      vertical-align: middle;
+      flex-shrink: 0;
+      max-width: 100%;
+    }
+
+    /* Structural layout fallbacks */
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 30;
+      background-color: rgba(9, 9, 11, 0.92);
+      border-bottom: 1px solid #27272a;
+    }
+
+    main {
+      flex: 1;
+      width: 100%;
+      max-width: 32rem;
+      margin: 0 auto;
+      padding: 1rem 1rem 6rem 1rem;
+    }
+
+    footer {
+      width: 100%;
+      max-width: 32rem;
+      margin: 0 auto;
+      padding: 0.5rem 1rem 2rem 1rem;
+      text-align: center;
+    }
+
+    /* Form elements fallback */
+    button, input, select, textarea {
+      font-family: inherit;
+    }
+
+    button {
+      cursor: pointer;
+      border: none;
+      background: transparent;
+      color: inherit;
+    }
+
+    input, select, textarea {
+      font-size: 16px !important; /* Prevent zoom on iOS inputs */
+      background-color: #18181b;
+      color: #f4f4f5;
+      border: 1px solid #27272a;
+      border-radius: 0.75rem;
+      outline: none;
+    }
+
+    input::placeholder, textarea::placeholder {
+      color: #71717a;
+    }
+
+    /* Utility fallbacks for visibility & modals */
+    .hidden {
+      display: none !important;
+    }
+
+    .sr-only {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+      border: 0;
+    }
+
+    /* Smooth accordion transition */
+    .accordion-content {
+      display: grid;
+      grid-template-rows: 0fr;
+      transition: grid-template-rows 0.28s ease-out;
+    }
+    .accordion-item.open .accordion-content {
+      grid-template-rows: 1fr;
+    }
+    .accordion-inner {
+      overflow: hidden;
+    }
+    .accordion-chevron {
+      transition: transform 0.25s ease;
+    }
+    .accordion-item.open .accordion-chevron {
+      transform: rotate(180deg);
+    }
+
+    /* Modal fallback positioning */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background-color: rgba(0, 0, 0, 0.78);
+      backdrop-filter: blur(4px);
+    }
+
+    .card-surface {
+      background-color: #15151b;
+      border: 1px solid #27272a;
+      border-radius: 1rem;
+    }
+
+    /* Toast fallback */
+    #toast {
+      position: fixed;
+      bottom: 1.5rem;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 80;
+      pointer-events: none;
+      transition: opacity 0.25s ease, transform 0.25s ease;
+    }
+
+    /* Hide scrollbars on horizontal chips if needed */
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+    /* Custom subtle scrollbar */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: #2e2e38; border-radius: 9999px; }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col selection:bg-emerald-500/30 selection:text-emerald-200">
+
+  <!-- Top App Bar & Dashboard Header -->
+  <header class="sticky top-0 z-30 bg-[#09090b]/85 backdrop-blur-xl border-b border-zinc-800/80">
+    <div class="max-w-lg mx-auto px-4 pt-4 pb-3" style="max-width: 32rem; margin: 0 auto; padding: 1rem 1rem 0.75rem 1rem;">
+      <!-- Title & Backup Menu Button -->
+      <div class="flex items-center justify-between mb-3" style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 0.75rem;">
+        <div class="flex items-center gap-2.5" style="display: flex; align-items: center; gap: 0.625rem;">
+          <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-emerald-400 to-teal-600 flex items-center justify-center shadow-lg shadow-emerald-900/30" style="width: 36px; height: 36px; border-radius: 0.75rem; background: linear-gradient(135deg, #34d399, #0d9488); display: flex; align-items: center; justify-content: center; flex-shrink: 0;">
+            <svg class="icon-svg w-5 h-5 text-zinc-950" width="20" height="20" style="width: 20px; height: 20px; flex-shrink: 0; color: #09090b;" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M2.25 8.25h19.5M2.25 9h19.5m-16.5 5.25h6m-6 2.25h3m-3.75 3h15a2.25 2.25 0 002.25-2.25V6.75A2.25 2.25 0 0019.5 4.5h-15a2.25 2.25 0 00-2.25 2.25v10.5A2.25 2.25 0 004.5 19.5z" />
+            </svg>
+          </div>
+          <div>
+            <h1 class="text-base font-bold tracking-tight text-white leading-tight" style="margin: 0; font-size: 1rem; font-weight: 700; color: #ffffff;">Gift Card Vault</h1>
+            <p id="lastBackupLabel" class="text-[11px] text-zinc-400 font-medium" style="margin: 0; font-size: 11px; color: #a1a1aa;">Never backed up</p>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-2" style="display: flex; align-items: center; gap: 0.5rem;">
+          <!-- Backup / Restore Menu Trigger -->
+          <button onclick="openBackupModal()" title="Backup & Restore" class="p-2.5 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-zinc-300 transition active:scale-95" style="padding: 0.625rem; border-radius: 0.75rem; background-color: #18181b; border: 1px solid #27272a; display: inline-flex; align-items: center; justify-content: center;">
+            <svg class="icon-svg w-4 h-4" width="18" height="18" style="width: 18px; height: 18px; flex-shrink: 0; color: #d4d4d8;" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
+            </svg>
+          </button>
+          <!-- Add Card Button -->
+          <button onclick="openCardModal()" class="flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-zinc-950 font-semibold text-sm shadow-lg shadow-emerald-950/50 transition active:scale-95" style="display: inline-flex; align-items: center; gap: 0.375rem; padding: 0.55rem 0.875rem; border-radius: 0.75rem; background-color: #10b981; color: #09090b; font-weight: 700; font-size: 0.875rem;">
+            <svg class="icon-svg w-4 h-4" width="16" height="16" style="width: 16px; height: 16px; flex-shrink: 0; color: #09090b;" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
+            </svg>
+            <span>Add</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Total Active Balance Banner -->
+      <div class="rounded-2xl bg-gradient-to-br from-zinc-900 via-zinc-900 to-zinc-800/80 border border-zinc-800 p-4 flex items-end justify-between shadow-inner" style="border-radius: 1rem; background: linear-gradient(135deg, #18181b, #22222a); border: 1px solid #27272a; padding: 1rem; display: flex; align-items: flex-end; justify-content: space-between;">
+        <div>
+          <p class="text-[11px] uppercase tracking-wider font-semibold text-zinc-400 mb-0.5" style="margin: 0 0 0.25rem 0; font-size: 11px; text-transform: uppercase; letter-spacing: 0.05em; color: #a1a1aa; font-weight: 600;">Total Active Balance</p>
+          <div id="totalBalanceDisplay" class="text-3xl font-extrabold tracking-tight text-white tabular-nums" style="font-size: 1.875rem; font-weight: 800; color: #ffffff; font-variant-numeric: tabular-nums;">$0.00</div>
+        </div>
+        <div class="text-right">
+          <span id="activeCountBadge" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-500/15 text-emerald-400 text-xs font-semibold border border-emerald-500/20" style="display: inline-flex; align-items: center; padding: 0.25rem 0.625rem; border-radius: 9999px; background-color: rgba(16, 185, 129, 0.15); color: #34d399; font-size: 12px; font-weight: 600; border: 1px solid rgba(16, 185, 129, 0.25);">
+            0 active
+          </span>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content -->
+  <main class="flex-1 max-w-lg w-full mx-auto px-4 pt-4 pb-24">
+    <!-- Search, Filter Tabs & Sort -->
+    <div class="space-y-3 mb-4" style="margin-bottom: 1rem;">
+      <!-- Search Bar -->
+      <div class="relative" style="position: relative; margin-bottom: 0.75rem;">
+        <svg class="icon-svg w-4 h-4 text-zinc-500 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" width="16" height="16" style="width: 16px; height: 16px; flex-shrink: 0; position: absolute; left: 0.875rem; top: 50%; transform: translateY(-50%); pointer-events: none; color: #71717a;" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35M17 11a6 6 0 11-12 0 6 6 0 0112 0z" />
+        </svg>
+        <input
+          id="searchInput"
+          type="text"
+          placeholder="Search store, location, or notes..."
+          oninput="renderCards()"
+          class="w-full pl-10 pr-9 py-2.5 rounded-xl bg-zinc-900/90 border border-zinc-800 text-zinc-100 placeholder-zinc-500 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500/50 focus:border-emerald-500/50 transition"
+          style="width: 100%; padding: 0.625rem 2.25rem 0.625rem 2.5rem; border-radius: 0.75rem; background-color: #18181b; border: 1px solid #27272a; color: #f4f4f5;"
+        />
+        <button id="clearSearchBtn" onclick="clearSearch()" class="hidden absolute right-3 top-1/2 -translate-y-1/2 text-zinc-500 hover:text-zinc-300 p-1" style="position: absolute; right: 0.75rem; top: 50%; transform: translateY(-50%); padding: 0.25rem; color: #71717a;">
+          <svg class="icon-svg w-4 h-4" width="16" height="16" style="width: 16px; height: 16px; flex-shrink: 0;" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+
+      <!-- Tabs + Sort -->
+      <div class="flex items-center justify-between gap-2" style="display: flex; align-items: center; justify-content: space-between; gap: 0.5rem;">
+        <div class="flex p-1 rounded-xl bg-zinc-900 border border-zinc-800/80" style="display: flex; padding: 0.25rem; border-radius: 0.75rem; background-color: #18181b; border: 1px solid #27272a;">
+          <button id="tabActive" onclick="setTab('active')" class="px-3.5 py-1.5 rounded-lg text-xs font-semibold transition bg-zinc-800 text-white shadow" style="padding: 0.375rem 0.875rem; border-radius: 0.5rem; font-size: 12px; font-weight: 600;">
+            Active
+          </button>
+          <button id="tabArchived" onclick="setTab('archived')" class="px-3.5 py-1.5 rounded-lg text-xs font-semibold transition text-zinc-400 hover:text-zinc-200" style="padding: 0.375rem 0.875rem; border-radius: 0.5rem; font-size: 12px; font-weight: 600;">
+            Archived
+          </button>
+        </div>
+
+        <div class="flex items-center gap-1.5">
+          <label for="sortSelect" class="sr-only">Sort</label>
+          <select id="sortSelect" onchange="renderCards()" class="px-3 py-2 rounded-xl bg-zinc-900 border border-zinc-800 text-xs font-medium text-zinc-200 focus:outline-none focus:ring-2 focus:ring-emerald-500/40" style="padding: 0.45rem 0.75rem; border-radius: 0.75rem; background-color: #18181b; border: 1px solid #27272a; color: #e4e4e7; font-size: 12px;">
+            <option value="balance_desc">Highest Balance</option>
+            <option value="expiration_asc">Expiration Date</option>
+            <option value="name_asc">Name A–Z</option>
+          </select>
+        </div>
+      </div>
+    </div>
+
+    <!-- Card List Container -->
+    <div id="cardsContainer" class="space-y-3" style="display: flex; flex-direction: column; gap: 0.75rem;"></div>
+
+    <!-- Empty State -->
+    <div id="emptyState" class="hidden py-14 text-center" style="padding: 3.5rem 0; text-align: center;">
+      <div class="w-16 h-16 mx-auto mb-4 rounded-2xl bg-zinc-900 border border-zinc-800 flex items-center justify-center text-zinc-600" style="width: 64px; height: 64px; margin: 0 auto 1rem auto; border-radius: 1rem; background-color: #18181b; border: 1px solid #27272a; display: flex; align-items: center; justify-content: center; color: #52525b;">
+        <svg class="icon-svg w-8 h-8" width="32" height="32" style="width: 32px; height: 32px; flex-shrink: 0; color: #52525b;" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M2.25 8.25h19.5M2.25 9h19.5m-16.5 5.25h6m-6 2.25h3m-3.75 3h15a2.25 2.25 0 002.25-2.25V6.75A2.25 2.25 0 0019.5 4.5h-15a2.25 2.25 0 00-2.25 2.25v10.5A2.25 2.25 0 004.5 19.5z" />
+        </svg>
+      </div>
+      <h3 id="emptyStateTitle" class="text-sm font-semibold text-zinc-200 mb-1" style="margin: 0 0 0.25rem 0; font-size: 0.875rem; font-weight: 600; color: #e4e4e7;">No gift cards yet</h3>
+      <p id="emptyStateSubtitle" class="text-xs text-zinc-500 max-w-xs mx-auto mb-4" style="margin: 0 auto 1rem auto; max-width: 20rem; font-size: 12px; color: #71717a;">Tap "Add" to log a physical or digital gift card. Everything stays 100% offline on your phone.</p>
+      <button id="emptyAddBtn" onclick="openCardModal()" class="px-4 py-2 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-100 text-xs font-semibold border border-zinc-700 transition" style="padding: 0.5rem 1rem; border-radius: 0.75rem; background-color: #27272a; color: #f4f4f5; font-size: 12px; font-weight: 600; border: 1px solid #3f3f46;">
+        + Add Your First Card
+      </button>
+    </div>
+  </main>
+
+  <!-- Subtle Footer -->
+  <footer class="max-w-lg w-full mx-auto px-4 pb-8 pt-2 text-center">
+    <div class="flex items-center justify-center gap-3" style="display: flex; align-items: center; justify-content: center; gap: 0.75rem;">
+      <button onclick="exportBackup()" class="text-xs font-medium text-zinc-400 hover:text-emerald-400 transition flex items-center gap-1" style="display: inline-flex; align-items: center; gap: 0.25rem; font-size: 12px; color: #a1a1aa;">
+        <svg class="icon-svg w-3.5 h-3.5" width="14" height="14" style="width: 14px; height: 14px; flex-shrink: 0;" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+        </svg>
+        Export JSON Backup
+      </button>
+      <span class="text-zinc-700" style="color: #3f3f46;">•</span>
+      <button onclick="triggerImport()" class="text-xs font-medium text-zinc-400 hover:text-emerald-400 transition flex items-center gap-1" style="display: inline-flex; align-items: center; gap: 0.25rem; font-size: 12px; color: #a1a1aa;">
+        <svg class="icon-svg w-3.5 h-3.5" width="14" height="14" style="width: 14px; height: 14px; flex-shrink: 0;" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
+        </svg>
+        Import Backup
+      </button>
+    </div>
+    <p class="text-[11px] text-zinc-600 mt-2" style="font-size: 11px; color: #52525b; margin-top: 0.5rem;">Stored locally in IndexedDB • Zero servers or tracking</p>
+  </footer>
+
+  <!-- Hidden file input for JSON Import -->
+  <input id="importFileInput" type="file" accept="application/json,.json" class="hidden" onchange="handleImportFile(event)" />
+
+  <!-- ========================================================= -->
+  <!-- ADD / EDIT CARD MODAL                                     -->
+  <!-- ========================================================= -->
+  <div id="cardModal" class="fixed inset-0 z-50 hidden">
+    <div class="modal-backdrop absolute inset-0 bg-black/75 backdrop-blur-sm" onclick="closeCardModal()"></div>
+    <div class="absolute inset-x-0 bottom-0 sm:inset-0 sm:flex sm:items-center sm:justify-center pointer-events-none" style="position: fixed; inset: 0; display: flex; align-items: flex-end; justify-content: center; pointer-events: none;">
+      <div class="pointer-events-auto w-full sm:max-w-lg max-h-[92vh] bg-[#121216] border border-zinc-800 rounded-t-3xl sm:rounded-3xl shadow-2xl flex flex-col overflow-hidden" style="width: 100%; max-width: 32rem; max-height: 92vh; background-color: #121216; border: 1px solid #27272a; border-radius: 1.5rem 1.5rem 0 0; display: flex; flex-direction: column; overflow: hidden;">
+        <!-- Modal Header -->
+        <div class="flex items-center justify-between px-5 py-4 border-b border-zinc-800/80 shrink-0" style="display: flex; align-items: center; justify-content: space-between; padding: 1rem 1.25rem; border-bottom: 1px solid #27272a;">
+          <h2 id="cardModalTitle" class="text-base font-bold text-white" style="margin: 0; font-size: 1rem; font-weight: 700; color: #ffffff;">Add Gift Card</h2>
+          <button onclick="closeCardModal()" class="p-2 -mr-2 rounded-xl text-zinc-400 hover:text-white hover:bg-zinc-800 transition" style="padding: 0.5rem; color: #a1a1aa;">
+            <svg class="icon-svg w-5 h-5" width="20" height="20" style="width: 20px; height: 20px; flex-shrink: 0;" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+            </svg>
+          </button>
+        </div>
+
+        <!-- Modal Body -->
+        <form id="cardForm" onsubmit="handleSaveCard(event)" class="flex-1 overflow-y-auto px-5 py-4 space-y-4" style="flex: 1; overflow-y: auto; padding: 1rem 1.25rem; display: flex; flex-direction: column; gap: 1rem;">
+          <input type="hidden" id="editCardId" />
+
+          <!-- Store Name -->
+          <div>
+            <label class="block text-xs font-semibold text-zinc-400 mb-1.5" style="display: block; font-size: 12px; font-weight: 600; color: #a1a1aa; margin-bottom: 0.375rem;">Store Name <span class="text-rose-400" style="color: #fb7185;">*</span></label>
+            <input id="inputStoreName" type="text" required placeholder="e.g., Target, Starbucks, Home Depot" class="w-full px-3.5 py-2.5 rounded-xl bg-zinc-900 border border-zinc-800 text-white placeholder-zinc-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/50" style="width: 100%; padding: 0.625rem 0.875rem;" />
+          </div>
+
+          <!-- Type Toggle (Physical / Digital) -->
+          <div>
+            <label class="block text-xs font-semibold text-zinc-400 mb-1.5" style="display: block; font-size: 12px; font-weight: 600; color: #a1a1aa; margin-bottom: 0.375rem;">Card Type</label>
+            <div class="grid grid-cols-2 gap-2 p-1 rounded-xl bg-zinc-900 border border-zinc-800" style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem; padding: 0.25rem; border-radius: 0.75rem; background-color: #18181b; border: 1px solid #27272a;">
+              <button type="button" id="typeBtnPhysical" onclick="setCardType('physical')" class="py-2 rounded-lg text-xs font-semibold transition bg-zinc-800 text-white shadow" style="padding: 0.5rem; border-radius: 0.5rem; font-size: 12px; font-weight: 600;">
+                💳 Physical Card
+              </button>
+              <button type="button" id="typeBtnDigital" onclick="setCardType('digital')" class="py-2 rounded-lg text-xs font-semibold transition text-zinc-400 hover:text-zinc-200" style="padding: 0.5rem; border-radius: 0.5rem; font-size: 12px; font-weight: 600;">
+                📧 Digital / Email
+              </button>
+            </div>
+          </div>
+
+          <!-- Balances -->
+          <div class="grid grid-cols-2 gap-3" style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem;">
+            <div>
+              <label class="block text-xs font-semibold text-zinc-400 mb-1.5" style="display: block; font-size: 12px; font-weight: 600; color: #a1a1aa; margin-bottom: 0.375rem;">Initial Balance ($)</label>
+              <input id="inputInitialBalance" type="number" step="0.01" min="0" placeholder="50.00" oninput="syncCurrentBalanceIfNew()" class="w-full px-3.5 py-2.5 rounded-xl bg-zinc-900 border border-zinc-800 text-white placeholder-zinc-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/50 tabular-nums" style="width: 100%; padding: 0.625rem 0.875rem;" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-zinc-400 mb-1.5" style="display: block; font-size: 12px; font-weight: 600; color: #a1a1aa; margin-bottom: 0.375rem;">Current Balance ($) <span class="text-rose-400" style="color: #fb7185;">*</span></label>
+              <input id="inputCurrentBalance" type="number" step="0.01" min="0" required placeholder="50.00" class="w-full px-3.5 py-2.5 rounded-xl bg-zinc-900 border border-zinc-800 text-white placeholder-zinc-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/50 tabular-nums" style="width: 100%; padding: 0.625rem 0.875rem;" />
+            </div>
+          </div>
+
+          <!-- Location Tag & Expiration -->
+          <div class="grid grid-cols-2 gap-3" style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem;">
+            <div>
+              <label class="block text-xs font-semibold text-zinc-400 mb-1.5" style="display: block; font-size: 12px; font-weight: 600; color: #a1a1aa; margin-bottom: 0.375rem;">Location Tag</label>
+              <input id="inputLocation" type="text" placeholder="Wallet, Drawer, Email" list="locationSuggestions" class="w-full px-3.5 py-2.5 rounded-xl bg-zinc-900 border border-zinc-800 text-white placeholder-zinc-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/50" style="width: 100%; padding: 0.625rem 0.875rem;" />
+              <datalist id="locationSuggestions">
+                <option value="Wallet" />
+                <option value="Kitchen Drawer" />
+                <option value="Car Console" />
+                <option value="Gmail" />
+                <option value="Apple Wallet" />
+                <option value="Amazon Account" />
+              </datalist>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-zinc-400 mb-1.5" style="display: block; font-size: 12px; font-weight: 600; color: #a1a1aa; margin-bottom: 0.375rem;">Expiration Date</label>
+              <input id="inputExpiration" type="date" class="w-full px-3.5 py-2.5 rounded-xl bg-zinc-900 border border-zinc-800 text-white focus:outline-none focus:ring-2 focus:ring-emerald-500/50" style="width: 100%; padding: 0.625rem 0.875rem;" />
+            </div>
+          </div>
+
+          <!-- Card Number & PIN -->
+          <div class="grid grid-cols-3 gap-3" style="display: grid; grid-template-columns: 2fr 1fr; gap: 0.75rem;">
+            <div class="col-span-2">
+              <label class="block text-xs font-semibold text-zinc-400 mb-1.5" style="display: block; font-size: 12px; font-weight: 600; color: #a1a1aa; margin-bottom: 0.375rem;">Card Number</label>
+              <input id="inputCardNumber" type="text" placeholder="Used for barcode" class="w-full px-3.5 py-2.5 rounded-xl bg-zinc-900 border border-zinc-800 text-white placeholder-zinc-500 font-mono text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500/50" style="width: 100%; padding: 0.625rem 0.875rem; font-family: ui-monospace, SFMono-Regular, monospace;" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-zinc-400 mb-1.5" style="display: block; font-size: 12px; font-weight: 600; color: #a1a1aa; margin-bottom: 0.375rem;">PIN</label>
+              <div class="relative" style="position: relative;">
+                <input id="inputPin" type="password" placeholder="••••" class="w-full px-3 pr-9 py-2.5 rounded-xl bg-zinc-900 border border-zinc-800 text-white placeholder-zinc-500 font-mono text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500/50" style="width: 100%; padding: 0.625rem 2.25rem 0.625rem 0.75rem; font-family: ui-monospace, SFMono-Regular, monospace;" />
+                <button type="button" onclick="toggleInputPinVisibility()" class="absolute right-2.5 top-1/2 -translate-y-1/2 text-zinc-400 hover:text-zinc-200 p-0.5" style="position: absolute; right: 0.625rem; top: 50%; transform: translateY(-50%); color: #a1a1aa;">
+                  <svg id="inputPinEyeIcon" class="icon-svg w-4 h-4" width="16" height="16" style="width: 16px; height: 16px; flex-shrink: 0;" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                  </svg>
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Email Link -->
+          <div>
+            <label class="block text-xs font-semibold text-zinc-400 mb-1.5" style="display: block; font-size: 12px; font-weight: 600; color: #a1a1aa; margin-bottom: 0.375rem;">Email / Redemption Link (Optional)</label>
+            <input id="inputEmailLink" type="url" placeholder="https://..." class="w-full px-3.5 py-2.5 rounded-xl bg-zinc-900 border border-zinc-800 text-white placeholder-zinc-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/50" style="width: 100%; padding: 0.625rem 0.875rem;" />
+          </div>
+
+          <!-- Accent Color Picker -->
+          <div>
+            <label class="block text-xs font-semibold text-zinc-400 mb-2" style="display: block; font-size: 12px; font-weight: 600; color: #a1a1aa; margin-bottom: 0.5rem;">Accent Color</label>
+            <div id="colorSwatches" class="flex items-center gap-2.5 flex-wrap" style="display: flex; align-items: center; gap: 0.625rem; flex-wrap: wrap;"></div>
+          </div>
+
+          <!-- Attachments: Camera Capture & File Upload -->
+          <div>
+            <label class="block text-xs font-semibold text-zinc-400 mb-2" style="display: block; font-size: 12px; font-weight: 600; color: #a1a1aa; margin-bottom: 0.5rem;">Card Photos / PDFs</label>
+            <div class="grid grid-cols-2 gap-2.5" style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.625rem;">
+              <!-- Camera Capture Button -->
+              <label class="flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-dashed border-zinc-700 text-xs font-semibold text-zinc-200 cursor-pointer transition active:scale-95" style="display: flex; align-items: center; justify-content: center; gap: 0.5rem; padding: 0.625rem 0.75rem; border-radius: 0.75rem; background-color: #18181b; border: 1px dashed #3f3f46; font-size: 12px; font-weight: 600; color: #e4e4e7; cursor: pointer;">
+                <svg class="icon-svg w-4 h-4 text-emerald-400" width="16" height="16" style="width: 16px; height: 16px; flex-shrink: 0; color: #34d399;" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z" />
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M15 13a3 3 0 11-6 0 3 3 0 016 0z" />
+                </svg>
+                <span>Take Photo</span>
+                <input id="cameraInput" type="file" accept="image/*" capture="environment" class="hidden" onchange="handleAttachmentSelect(event)" />
+              </label>
+
+              <!-- File / PDF Upload Button -->
+              <label class="flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-dashed border-zinc-700 text-xs font-semibold text-zinc-200 cursor-pointer transition active:scale-95" style="display: flex; align-items: center; justify-content: center; gap: 0.5rem; padding: 0.625rem 0.75rem; border-radius: 0.75rem; background-color: #18181b; border: 1px dashed #3f3f46; font-size: 12px; font-weight: 600; color: #e4e4e7; cursor: pointer;">
+                <svg class="icon-svg w-4 h-4 text-sky-400" width="16" height="16" style="width: 16px; height: 16px; flex-shrink: 0; color: #38bdf8;" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M15.172 7l-6.586 6.586a2 2 0 102.828 2.828l6.414-6.586a4 4 0 00-5.656-5.656l-6.415 6.585a6 6 0 108.486 8.486L20.5 13" />
+                </svg>
+                <span>Upload Image / PDF</span>
+                <input id="fileInput" type="file" accept="image/*,application/pdf" multiple class="hidden" onchange="handleAttachmentSelect(event)" />
+              </label>
+            </div>
+            <p class="text-[11px] text-zinc-500 mt-1.5" style="font-size: 11px; color: #71717a; margin: 0.375rem 0 0 0;">Images are automatically resized & compressed (max 1000px, JPEG 70%).</p>
+
+            <!-- Preview Grid of Pending Attachments -->
+            <div id="pendingAttachments" class="mt-3 grid grid-cols-3 gap-2" style="margin-top: 0.75rem; display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.5rem;"></div>
+          </div>
+
+          <!-- Notes -->
+          <div>
+            <label class="block text-xs font-semibold text-zinc-400 mb-1.5" style="display: block; font-size: 12px; font-weight: 600; color: #a1a1aa; margin-bottom: 0.375rem;">Notes</label>
+            <textarea id="inputNotes" rows="2" placeholder="Any restrictions, who gifted it, etc." class="w-full px-3.5 py-2.5 rounded-xl bg-zinc-900 border border-zinc-800 text-white placeholder-zinc-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/50 resize-none" style="width: 100%; padding: 0.625rem 0.875rem; resize: none;"></textarea>
+          </div>
+        </form>
+
+        <!-- Modal Footer -->
+        <div class="px-5 py-4 border-t border-zinc-800/80 bg-zinc-950/60 flex items-center justify-end gap-2.5 shrink-0" style="padding: 1rem 1.25rem; border-top: 1px solid #27272a; background-color: #09090b; display: flex; align-items: center; justify-content: flex-end; gap: 0.625rem;">
+          <button type="button" onclick="closeCardModal()" class="px-4 py-2.5 rounded-xl bg-zinc-900 hover:bg-zinc-800 text-zinc-300 text-sm font-semibold border border-zinc-800 transition" style="padding: 0.625rem 1rem; border-radius: 0.75rem; background-color: #18181b; color: #d4d4d8; font-size: 0.875rem; font-weight: 600; border: 1px solid #27272a;">
+            Cancel
+          </button>
+          <button type="submit" form="cardForm" class="px-5 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-zinc-950 text-sm font-bold shadow-lg shadow-emerald-950/50 transition active:scale-95" style="padding: 0.625rem 1.25rem; border-radius: 0.75rem; background-color: #10b981; color: #09090b; font-size: 0.875rem; font-weight: 700;">
+            Save Card
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- BACKUP & RESTORE MODAL                                    -->
+  <!-- ========================================================= -->
+  <div id="backupModal" class="fixed inset-0 z-50 hidden">
+    <div class="modal-backdrop absolute inset-0 bg-black/75 backdrop-blur-sm" onclick="closeBackupModal()"></div>
+    <div class="absolute inset-0 flex items-center justify-center p-4 pointer-events-none" style="position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; padding: 1rem; pointer-events: none;">
+      <div class="pointer-events-auto w-full max-w-sm bg-[#121216] border border-zinc-800 rounded-3xl p-5 shadow-2xl space-y-4" style="width: 100%; max-width: 24rem; background-color: #121216; border: 1px solid #27272a; border-radius: 1.5rem; padding: 1.25rem; display: flex; flex-direction: column; gap: 1rem;">
+        <div class="flex items-center justify-between" style="display: flex; align-items: center; justify-content: space-between;">
+          <h3 class="text-base font-bold text-white" style="margin: 0; font-size: 1rem; font-weight: 700; color: #ffffff;">Backup & Restore</h3>
+          <button onclick="closeBackupModal()" class="p-1.5 rounded-xl text-zinc-400 hover:text-white hover:bg-zinc-800" style="padding: 0.375rem; color: #a1a1aa;">
+            <svg class="icon-svg w-5 h-5" width="20" height="20" style="width: 20px; height: 20px; flex-shrink: 0;" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+            </svg>
+          </button>
+        </div>
+        <p class="text-xs text-zinc-400 leading-relaxed" style="margin: 0; font-size: 12px; color: #a1a1aa; line-height: 1.5;">
+          All cards, transaction logs, and compressed images/PDFs live in your browser's <span class="text-zinc-200 font-medium" style="color: #e4e4e7; font-weight: 600;">IndexedDB</span>. Export a JSON file regularly to iCloud Drive or Files so you never lose them.
+        </p>
+        <div class="rounded-xl bg-zinc-900/90 border border-zinc-800 p-3 flex items-center justify-between" style="border-radius: 0.75rem; background-color: #18181b; border: 1px solid #27272a; padding: 0.75rem; display: flex; align-items: center; justify-content: space-between;">
+          <span class="text-xs text-zinc-400" style="font-size: 12px; color: #a1a1aa;">Last backup</span>
+          <span id="modalBackupStatus" class="text-xs font-semibold text-zinc-200" style="font-size: 12px; font-weight: 600; color: #e4e4e7;">Never backed up</span>
+        </div>
+        <div class="space-y-2.5" style="display: flex; flex-direction: column; gap: 0.625rem;">
+          <button onclick="exportBackup(); closeBackupModal();" class="w-full py-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-zinc-950 font-bold text-sm flex items-center justify-center gap-2 transition active:scale-95" style="width: 100%; padding: 0.75rem; border-radius: 0.75rem; background-color: #10b981; color: #09090b; font-weight: 700; font-size: 0.875rem; display: flex; align-items: center; justify-content: center; gap: 0.5rem;">
+            <svg class="icon-svg w-4 h-4" width="16" height="16" style="width: 16px; height: 16px; flex-shrink: 0; color: #09090b;" fill="none" stroke="currentColor" stroke-width="2.3" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+            </svg>
+            Export JSON Backup
+          </button>
+          <button onclick="triggerImport(); closeBackupModal();" class="w-full py-3 rounded-xl bg-zinc-900 hover:bg-zinc-800 text-zinc-200 font-semibold text-sm border border-zinc-700 flex items-center justify-center gap-2 transition active:scale-95" style="width: 100%; padding: 0.75rem; border-radius: 0.75rem; background-color: #18181b; color: #e4e4e7; font-weight: 600; font-size: 0.875rem; border: 1px solid #3f3f46; display: flex; align-items: center; justify-content: center; gap: 0.5rem;">
+            <svg class="icon-svg w-4 h-4" width="16" height="16" style="width: 16px; height: 16px; flex-shrink: 0; color: #e4e4e7;" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
+            </svg>
+            Import JSON Backup
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- FULL-SCREEN IMAGE / BARCODE LIGHTBOX                      -->
+  <!-- ========================================================= -->
+  <div id="lightboxModal" class="fixed inset-0 z-[60] hidden flex-col bg-black/95" style="position: fixed; inset: 0; z-index: 60; flex-direction: column; background-color: rgba(0, 0, 0, 0.96);">
+    <div class="flex items-center justify-between px-4 py-3 bg-zinc-950/90 border-b border-zinc-800 shrink-0" style="display: flex; align-items: center; justify-content: space-between; padding: 0.75rem 1rem; background-color: #09090b; border-bottom: 1px solid #27272a;">
+      <div class="min-w-0">
+        <h4 id="lightboxTitle" class="text-sm font-semibold text-white truncate" style="margin: 0; font-size: 0.875rem; font-weight: 600; color: #ffffff;">Attachment</h4>
+      </div>
+      <div class="flex items-center gap-2 shrink-0" style="display: flex; align-items: center; gap: 0.5rem;">
+        <button id="lightboxBgToggle" onclick="toggleLightboxBg()" class="px-3 py-1.5 rounded-lg bg-white text-zinc-950 text-xs font-bold shadow transition active:scale-95" style="padding: 0.375rem 0.75rem; border-radius: 0.5rem; background-color: #ffffff; color: #09090b; font-size: 12px; font-weight: 700;">
+          White BG
+        </button>
+        <button onclick="closeLightbox()" class="p-2 rounded-xl bg-zinc-800 text-zinc-200 hover:bg-zinc-700 transition" style="padding: 0.5rem; border-radius: 0.75rem; background-color: #27272a; color: #e4e4e7;">
+          <svg class="icon-svg w-5 h-5" width="20" height="20" style="width: 20px; height: 20px; flex-shrink: 0;" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+    </div>
+    <div id="lightboxStage" class="flex-1 flex items-center justify-center p-4 overflow-auto transition-colors duration-200 bg-black" style="flex: 1; display: flex; align-items: center; justify-content: center; padding: 1rem; overflow: auto;">
+      <img id="lightboxImg" src="" alt="Gift Card Attachment" class="max-w-full max-h-full object-contain rounded-xl shadow-2xl" style="max-width: 100%; max-height: 100%; object-fit: contain; border-radius: 0.75rem;" />
+    </div>
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- CUSTOM CONFIRM / ARCHIVE PROMPT MODAL (No alert/confirm!) -->
+  <!-- ========================================================= -->
+  <div id="confirmModal" class="fixed inset-0 z-[70] hidden">
+    <div class="modal-backdrop absolute inset-0 bg-black/75 backdrop-blur-sm" onclick="closeConfirmModal(false)"></div>
+    <div class="absolute inset-0 flex items-center justify-center p-4 pointer-events-none" style="position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; padding: 1rem; pointer-events: none;">
+      <div class="pointer-events-auto w-full max-w-xs bg-[#18181f] border border-zinc-700/80 rounded-3xl p-5 shadow-2xl text-center" style="width: 100%; max-width: 20rem; background-color: #18181f; border: 1px solid #3f3f46; border-radius: 1.5rem; padding: 1.25rem; text-align: center;">
+        <h3 id="confirmTitle" class="text-base font-bold text-white mb-1.5" style="margin: 0 0 0.375rem 0; font-size: 1rem; font-weight: 700; color: #ffffff;">Are you sure?</h3>
+        <p id="confirmMessage" class="text-xs text-zinc-400 leading-relaxed mb-5" style="margin: 0 0 1.25rem 0; font-size: 12px; color: #a1a1aa; line-height: 1.5;"></p>
+        <div class="grid grid-cols-2 gap-2.5" style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.625rem;">
+          <button onclick="closeConfirmModal(false)" class="py-2.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-200 text-sm font-semibold transition" style="padding: 0.625rem; border-radius: 0.75rem; background-color: #27272a; color: #e4e4e7; font-size: 0.875rem; font-weight: 600;">
+            Cancel
+          </button>
+          <button id="confirmOkBtn" onclick="closeConfirmModal(true)" class="py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-zinc-950 text-sm font-bold transition" style="padding: 0.625rem; border-radius: 0.75rem; background-color: #10b981; color: #09090b; font-size: 0.875rem; font-weight: 700;">
+            Confirm
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="fixed bottom-6 left-1/2 -translate-x-1/2 z-[80] pointer-events-none opacity-0 translate-y-3 transition-all duration-250" style="opacity: 0;">
+    <div class="px-4 py-2.5 rounded-2xl bg-zinc-100 text-zinc-950 text-xs font-bold shadow-2xl flex items-center gap-2 whitespace-nowrap" style="padding: 0.625rem 1rem; border-radius: 1rem; background-color: #f4f4f5; color: #09090b; font-size: 12px; font-weight: 700; display: flex; align-items: center; gap: 0.5rem; white-space: nowrap;">
+      <span id="toastIcon">✓</span>
+      <span id="toastMessage">Copied!</span>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================================
+    // CONSTANTS & STATE
+    // =========================================================================
+    const DB_NAME = 'GiftCardVaultDB';
+    const DB_VERSION = 1;
+    const STORE_CARDS = 'cards';
+    const STORE_META = 'meta';
+
+    const ACCENT_COLORS = [
+      '#10b981', // Emerald
+      '#06b6d4', // Cyan
+      '#3b82f6', // Blue
+      '#8b5cf6', // Violet
+      '#ec4899', // Pink
+      '#f43f5e', // Rose
+      '#f97316', // Orange
+      '#eab308', // Amber
+      '#64748b', // Slate
+    ];
+
+    let db = null;
+    let cards = [];
+    let currentTab = 'active';
+    let expandedCardId = null;
+    let revealedPins = new Set();
+    let selectedAccentColor = ACCENT_COLORS[0];
+    let selectedCardType = 'physical';
+    let pendingAttachments = [];
+    let isEditing = false;
+    let lightboxWhiteBg = false;
+    let confirmCallback = null;
+    let toastTimer = null;
+
+    // =========================================================================
+    // INDEXEDDB LAYER
+    // =========================================================================
+    function openDB() {
+      return new Promise((resolve, reject) => {
+        const req = indexedDB.open(DB_NAME, DB_VERSION);
+        req.onupgradeneeded = (e) => {
+          const database = e.target.result;
+          if (!database.objectStoreNames.contains(STORE_CARDS)) {
+            database.createObjectStore(STORE_CARDS, { keyPath: 'id' });
+          }
+          if (!database.objectStoreNames.contains(STORE_META)) {
+            database.createObjectStore(STORE_META, { keyPath: 'key' });
+          }
+        };
+        req.onsuccess = (e) => {
+          db = e.target.result;
+          resolve(db);
+        };
+        req.onerror = (e) => reject(e.target.error);
+      });
+    }
+
+    function dbGetAllCards() {
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction(STORE_CARDS, 'readonly');
+        const req = tx.objectStore(STORE_CARDS).getAll();
+        req.onsuccess = () => resolve(req.result || []);
+        req.onerror = () => reject(req.error);
+      });
+    }
+
+    function dbPutCard(card) {
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction(STORE_CARDS, 'readwrite');
+        tx.objectStore(STORE_CARDS).put(card);
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => reject(tx.error);
+      });
+    }
+
+    function dbDeleteCard(id) {
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction(STORE_CARDS, 'readwrite');
+        tx.objectStore(STORE_CARDS).delete(id);
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => reject(tx.error);
+      });
+    }
+
+    function dbGetMeta(key) {
+      return new Promise((resolve) => {
+        const tx = db.transaction(STORE_META, 'readonly');
+        const req = tx.objectStore(STORE_META).get(key);
+        req.onsuccess = () => resolve(req.result ? req.result.value : null);
+        req.onerror = () => resolve(null);
+      });
+    }
+
+    function dbSetMeta(key, value) {
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction(STORE_META, 'readwrite');
+        tx.objectStore(STORE_META).put({ key, value });
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => reject(tx.error);
+      });
+    }
+
+    // =========================================================================
+    // INITIALIZATION
+    // =========================================================================
+    async function initApp() {
+      try {
+        await openDB();
+        cards = await dbGetAllCards();
+        renderColorSwatches();
+        await updateBackupLabels();
+        renderCards();
+      } catch (err) {
+        console.error('Database initialization failed:', err);
+        showToast('Could not open local database', '!');
+      }
+    }
+
+    // =========================================================================
+    // UTILITIES
+    // =========================================================================
+    function generateId() {
+      return 'gc_' + Date.now() + '_' + Math.random().toString(36).slice(2, 8);
+    }
+
+    function formatCurrency(val) {
+      const num = parseFloat(val);
+      if (isNaN(num)) return '$0.00';
+      return num.toLocaleString('en-US', { style: 'currency', currency: 'USD' });
+    }
+
+    function escapeHtml(str) {
+      if (!str) return '';
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function showToast(message, icon = '✓') {
+      const el = document.getElementById('toast');
+      document.getElementById('toastMessage').textContent = message;
+      document.getElementById('toastIcon').textContent = icon;
+      el.style.opacity = '1';
+      el.classList.remove('opacity-0', 'translate-y-3');
+      el.classList.add('opacity-100', 'translate-y-0');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        el.style.opacity = '0';
+        el.classList.add('opacity-0', 'translate-y-3');
+        el.classList.remove('opacity-100', 'translate-y-0');
+      }, 2200);
+    }
+
+    function copyText(text, label = 'Copied') {
+      if (!text) return;
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(() => {
+          showToast(`${label} copied`);
+        }).catch(() => fallbackCopy(text, label));
+      } else {
+        fallbackCopy(text, label);
+      }
+    }
+
+    function fallbackCopy(text, label) {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        document.execCommand('copy');
+        showToast(`${label} copied`);
+      } catch {
+        showToast('Copy failed', '!');
+      }
+      document.body.removeChild(ta);
+    }
+
+    function showConfirm(title, message, okText = 'Confirm', okClass = 'bg-emerald-500 hover:bg-emerald-400 text-zinc-950') {
+      return new Promise((resolve) => {
+        document.getElementById('confirmTitle').textContent = title;
+        document.getElementById('confirmMessage').textContent = message;
+        const okBtn = document.getElementById('confirmOkBtn');
+        okBtn.textContent = okText;
+        okBtn.className = `py-2.5 rounded-xl text-sm font-bold transition ${okClass}`;
+        if (okClass.includes('rose')) {
+          okBtn.style.backgroundColor = '#f43f5e';
+          okBtn.style.color = '#ffffff';
+        } else {
+          okBtn.style.backgroundColor = '#10b981';
+          okBtn.style.color = '#09090b';
+        }
+        confirmCallback = resolve;
+        document.getElementById('confirmModal').classList.remove('hidden');
+      });
+    }
+
+    function closeConfirmModal(result) {
+      document.getElementById('confirmModal').classList.add('hidden');
+      if (confirmCallback) {
+        const cb = confirmCallback;
+        confirmCallback = null;
+        cb(result);
+      }
+    }
+
+    async function updateBackupLabels() {
+      const ts = await dbGetMeta('lastBackup');
+      let label = 'Never backed up';
+      if (ts) {
+        const diffMs = Date.now() - ts;
+        const diffDays = Math.floor(diffMs / (1000 * 60 * 60 * 24));
+        if (diffDays <= 0) label = 'Last backed up: Today';
+        else if (diffDays === 1) label = 'Last backed up: 1 day ago';
+        else label = `Last backed up: ${diffDays} days ago`;
+      }
+      document.getElementById('lastBackupLabel').textContent = label;
+      document.getElementById('modalBackupStatus').textContent = label.replace('Last backed up: ', '');
+    }
+
+    // =========================================================================
+    // IMAGE COMPRESSION & ATTACHMENT HANDLING
+    // =========================================================================
+    function compressImage(file, maxWidth = 1000, quality = 0.7) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = (e) => {
+          const img = new Image();
+          img.onload = () => {
+            let width = img.width;
+            let height = img.height;
+            if (width > maxWidth) {
+              height = Math.round((height * maxWidth) / width);
+              width = maxWidth;
+            }
+            const canvas = document.createElement('canvas');
+            canvas.width = width;
+            canvas.height = height;
+            const ctx = canvas.getContext('2d');
+            ctx.fillStyle = '#FFFFFF';
+            ctx.fillRect(0, 0, width, height);
+            ctx.drawImage(img, 0, 0, width, height);
+            const dataUrl = canvas.toDataURL('image/jpeg', quality);
+            resolve({
+              id: generateId(),
+              name: file.name || 'card-photo.jpg',
+              type: 'image/jpeg',
+              dataUrl,
+            });
+          };
+          img.onerror = reject;
+          img.src = e.target.result;
+        };
+        reader.onerror = reject;
+        reader.readAsDataURL(file);
+      });
+    }
+
+    function readPdfFile(file) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = (e) => {
+          resolve({
+            id: generateId(),
+            name: file.name || 'document.pdf',
+            type: 'application/pdf',
+            dataUrl: e.target.result,
+          });
+        };
+        reader.onerror = reject;
+        reader.readAsDataURL(file);
+      });
+    }
+
+    async function handleAttachmentSelect(event) {
+      const files = Array.from(event.target.files || []);
+      if (!files.length) return;
+      for (const file of files) {
+        try {
+          if (file.type === 'application/pdf') {
+            const pdfObj = await readPdfFile(file);
+            pendingAttachments.push(pdfObj);
+          } else if (file.type.startsWith('image/')) {
+            const imgObj = await compressImage(file, 1000, 0.7);
+            pendingAttachments.push(imgObj);
+          }
+        } catch (err) {
+          console.error('Attachment error:', err);
+          showToast('Failed to process file', '!');
+        }
+      }
+      event.target.value = '';
+      renderPendingAttachments();
+    }
+
+    function removePendingAttachment(id) {
+      pendingAttachments = pendingAttachments.filter((a) => a.id !== id);
+      renderPendingAttachments();
+    }
+
+    function renderPendingAttachments() {
+      const grid = document.getElementById('pendingAttachments');
+      if (!pendingAttachments.length) {
+        grid.innerHTML = '';
+        return;
+      }
+      grid.innerHTML = pendingAttachments.map((att) => {
+        const isPdf = att.type === 'application/pdf';
+        return `
+          <div class="relative rounded-xl overflow-hidden border border-zinc-700 bg-zinc-900 aspect-square group" style="position: relative; border-radius: 0.75rem; overflow: hidden; border: 1px solid #3f3f46; background-color: #18181b; aspect-ratio: 1/1;">
+            ${isPdf
+              ? `<div class="w-full h-full flex flex-col items-center justify-center p-2 text-center" style="width: 100%; height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 0.5rem;">
+                   <svg class="icon-svg w-7 h-7 text-rose-400 mb-1" width="28" height="28" style="width: 28px; height: 28px; flex-shrink: 0; color: #fb7185; margin-bottom: 0.25rem;" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                     <path stroke-linecap="round" stroke-linejoin="round" d="M7 21h10a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1 0 0012.586 3H7a2 2 0 00-2 2v14a2 2 0 002 2z" />
+                   </svg>
+                   <span class="text-[10px] text-zinc-300 line-clamp-2 leading-tight" style="font-size: 10px; color: #d4d4d8;">${escapeHtml(att.name)}</span>
+                 </div>`
+              : `<img src="${att.dataUrl}" alt="${escapeHtml(att.name)}" class="w-full h-full object-cover" style="width: 100%; height: 100%; object-fit: cover;" />`
+            }
+            <button type="button" onclick="removePendingAttachment('${att.id}')" class="absolute top-1.5 right-1.5 w-6 h-6 rounded-full bg-black/75 text-white flex items-center justify-center text-xs hover:bg-rose-500 transition" style="position: absolute; top: 6px; right: 6px; width: 24px; height: 24px; border-radius: 9999px; background-color: rgba(0,0,0,0.75); color: #ffffff; display: flex; align-items: center; justify-content: center; font-size: 12px;">
+              ✕
+            </button>
+          </div>
+        `;
+      }).join('');
+    }
+
+    // =========================================================================
+    // RENDERING DASHBOARD & CARD LIST
+    // =========================================================================
+    function setTab(tab) {
+      currentTab = tab;
+      const activeBtn = document.getElementById('tabActive');
+      const archivedBtn = document.getElementById('tabArchived');
+      if (tab === 'active') {
+        activeBtn.className = 'px-3.5 py-1.5 rounded-lg text-xs font-semibold transition bg-zinc-800 text-white shadow';
+        activeBtn.style.backgroundColor = '#27272a';
+        activeBtn.style.color = '#ffffff';
+        archivedBtn.className = 'px-3.5 py-1.5 rounded-lg text-xs font-semibold transition text-zinc-400 hover:text-zinc-200';
+        archivedBtn.style.backgroundColor = 'transparent';
+        archivedBtn.style.color = '#a1a1aa';
+      } else {
+        archivedBtn.className = 'px-3.5 py-1.5 rounded-lg text-xs font-semibold transition bg-zinc-800 text-white shadow';
+        archivedBtn.style.backgroundColor = '#27272a';
+        archivedBtn.style.color = '#ffffff';
+        activeBtn.className = 'px-3.5 py-1.5 rounded-lg text-xs font-semibold transition text-zinc-400 hover:text-zinc-200';
+        activeBtn.style.backgroundColor = 'transparent';
+        activeBtn.style.color = '#a1a1aa';
+      }
+      expandedCardId = null;
+      renderCards();
+    }
+
+    function clearSearch() {
+      document.getElementById('searchInput').value = '';
+      renderCards();
+    }
+
+    function renderCards() {
+      // Update header totals
+      const activeCards = cards.filter((c) => !c.archived);
+      const totalBalance = activeCards.reduce((sum, c) => sum + (parseFloat(c.currentBalance) || 0), 0);
+      document.getElementById('totalBalanceDisplay').textContent = formatCurrency(totalBalance);
+      document.getElementById('activeCountBadge').textContent = `${activeCards.length} active`;
+
+      // Filter by tab & search
+      const query = document.getElementById('searchInput').value.trim().toLowerCase();
+      document.getElementById('clearSearchBtn').classList.toggle('hidden', !query);
+
+      let filtered = cards.filter((c) => (currentTab === 'archived' ? !!c.archived : !c.archived));
+      if (query) {
+        filtered = filtered.filter((c) =>
+          (c.storeName || '').toLowerCase().includes(query) ||
+          (c.location || '').toLowerCase().includes(query) ||
+          (c.notes || '').toLowerCase().includes(query)
+        );
+      }
+
+      // Sort
+      const sortMode = document.getElementById('sortSelect').value;
+      filtered.sort((a, b) => {
+        if (sortMode === 'balance_desc') {
+          return (parseFloat(b.currentBalance) || 0) - (parseFloat(a.currentBalance) || 0);
+        }
+        if (sortMode === 'expiration_asc') {
+          const da = a.expiration ? new Date(a.expiration).getTime() : Number.MAX_SAFE_INTEGER;
+          const dbTime = b.expiration ? new Date(b.expiration).getTime() : Number.MAX_SAFE_INTEGER;
+          return da - dbTime;
+        }
+        return (a.storeName || '').localeCompare(b.storeName || '');
+      });
+
+      const container = document.getElementById('cardsContainer');
+      const emptyState = document.getElementById('emptyState');
+
+      if (!filtered.length) {
+        container.innerHTML = '';
+        emptyState.classList.remove('hidden');
+        document.getElementById('emptyStateTitle').textContent =
+          query ? 'No matching cards' : (currentTab === 'archived' ? 'No archived cards' : 'No gift cards yet');
+        document.getElementById('emptyStateSubtitle').textContent =
+          query ? 'Try a different search term.' : (currentTab === 'archived' ? 'Cards you spend down to $0 and archive will appear here.' : 'Tap "Add" to log a physical or digital gift card. Everything stays 100% offline on your phone.');
+        document.getElementById('emptyAddBtn').classList.toggle('hidden', currentTab === 'archived' || !!query);
+        return;
+      }
+
+      emptyState.classList.add('hidden');
+
+      container.innerHTML = filtered.map((card) => {
+        const isOpen = expandedCardId === card.id;
+        const accent = card.color || ACCENT_COLORS[0];
+        const pinRevealed = revealedPins.has(card.id);
+        const typeIcon = card.type === 'digital' ? '📧' : '💳';
+        const locationLabel = card.location ? escapeHtml(card.location) : (card.type === 'digital' ? 'Digital' : 'Physical');
+        const hasBarcode = !!(card.cardNumber && card.cardNumber.trim());
+        const attachments = Array.isArray(card.attachments) ? card.attachments : [];
+        const transactions = Array.isArray(card.transactions) ? card.transactions : [];
+
+        return `
+          <div id="card-${card.id}" class="accordion-item ${isOpen ? 'open' : ''} card-surface rounded-2xl bg-[#15151b] border border-zinc-800/90 overflow-hidden shadow-lg shadow-black/30" style="border-radius: 1rem; background-color: #15151b; border: 1px solid #27272a; overflow: hidden;">
+            <!-- Compact Header Row -->
+            <button type="button" onclick="toggleAccordion('${card.id}')" class="w-full flex items-stretch text-left hover:bg-zinc-800/30 transition active:bg-zinc-800/50" style="width: 100%; display: flex; align-items: stretch; text-align: left;">
+              <div class="w-1.5 shrink-0" style="width: 6px; flex-shrink: 0; background-color: ${accent};"></div>
+              <div class="flex-1 flex items-center justify-between gap-3 px-4 py-3.5 min-w-0" style="flex: 1; display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; padding: 0.875rem 1rem; min-width: 0;">
+                <div class="min-w-0" style="min-width: 0;">
+                  <div class="flex items-center gap-2">
+                    <h3 class="text-sm font-bold text-white truncate" style="margin: 0; font-size: 0.9rem; font-weight: 700; color: #ffffff;">${escapeHtml(card.storeName)}</h3>
+                  </div>
+                  <div class="flex items-center gap-2 mt-1 flex-wrap" style="display: flex; align-items: center; gap: 0.5rem; margin-top: 0.25rem; flex-wrap: wrap;">
+                    <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-zinc-800/90 text-[11px] font-medium text-zinc-300 border border-zinc-700/60" style="display: inline-flex; align-items: center; gap: 0.25rem; padding: 0.125rem 0.5rem; border-radius: 0.375rem; background-color: #27272a; font-size: 11px; color: #d4d4d8;">
+                      <span>${typeIcon}</span>
+                      <span>${locationLabel}</span>
+                    </span>
+                    ${card.expiration ? `<span class="text-[11px] text-zinc-500" style="font-size: 11px; color: #71717a;">Exp ${escapeHtml(card.expiration)}</span>` : ''}
+                  </div>
+                </div>
+                <div class="flex items-center gap-2.5 shrink-0" style="display: flex; align-items: center; gap: 0.625rem; flex-shrink: 0;">
+                  <div class="text-right" style="text-align: right;">
+                    <div class="text-base font-extrabold tabular-nums ${parseFloat(card.currentBalance) === 0 ? 'text-zinc-500' : 'text-white'}" style="font-size: 1rem; font-weight: 800; font-variant-numeric: tabular-nums; color: ${parseFloat(card.currentBalance) === 0 ? '#71717a' : '#ffffff'};">
+                      ${formatCurrency(card.currentBalance)}
+                    </div>
+                    ${card.initialBalance && parseFloat(card.initialBalance) !== parseFloat(card.currentBalance)
+                      ? `<div class="text-[10px] text-zinc-500 tabular-nums" style="font-size: 10px; color: #71717a;">of ${formatCurrency(card.initialBalance)}</div>`
+                      : ''}
+                  </div>
+                  <svg class="icon-svg accordion-chevron w-4 h-4 text-zinc-500 shrink-0" width="16" height="16" style="width: 16px; height: 16px; flex-shrink: 0; color: #71717a;" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />
+                  </svg>
+                </div>
+              </div>
+            </button>
+
+            <!-- Expanded Details -->
+            <div class="accordion-content">
+              <div class="accordion-inner">
+                <div class="px-4 pb-4 pt-1 border-t border-zinc-800/70 space-y-4" style="padding: 0.5rem 1rem 1rem 1rem; border-top: 1px solid #27272a; display: flex; flex-direction: column; gap: 0.875rem;">
+
+                  <!-- Scannable Barcode (if Card Number present) -->
+                  ${hasBarcode ? `
+                    <div class="rounded-xl bg-white p-3 text-center shadow-inner mt-2" style="border-radius: 0.75rem; background-color: #ffffff; padding: 0.75rem; text-align: center;">
+                      <svg id="barcode-${card.id}" class="w-full max-w-[280px] mx-auto h-auto" style="width: 100%; max-width: 280px; margin: 0 auto; height: auto;"></svg>
+                    </div>
+                  ` : ''}
+
+                  <!-- Card Number & PIN Copy Controls -->
+                  ${(hasBarcode || card.pin) ? `
+                    <div class="grid grid-cols-1 gap-2" style="display: grid; grid-template-columns: 1fr; gap: 0.5rem;">
+                      ${hasBarcode ? `
+                        <div class="flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl bg-zinc-900 border border-zinc-800" style="display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; padding: 0.625rem 0.75rem; border-radius: 0.75rem; background-color: #18181b; border: 1px solid #27272a;">
+                          <div class="min-w-0">
+                            <p class="text-[10px] uppercase tracking-wider font-semibold text-zinc-500" style="margin: 0; font-size: 10px; text-transform: uppercase; color: #71717a;">Card Number</p>
+                            <p class="text-xs font-mono text-zinc-100 truncate mt-0.5" style="margin: 0.125rem 0 0 0; font-size: 12px; font-family: ui-monospace, SFMono-Regular, monospace; color: #f4f4f5;">${escapeHtml(card.cardNumber)}</p>
+                          </div>
+                          <button type="button" onclick="copyText('${escapeHtml(card.cardNumber).replace(/'/g, "\\'")}', 'Card number')" class="px-3 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-xs font-semibold text-zinc-200 shrink-0 transition active:scale-95" style="padding: 0.375rem 0.75rem; border-radius: 0.5rem; background-color: #27272a; font-size: 12px; font-weight: 600; color: #e4e4e7;">
+                            Copy
+                          </button>
+                        </div>
+                      ` : ''}
+                      ${card.pin ? `
+                        <div class="flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl bg-zinc-900 border border-zinc-800" style="display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; padding: 0.625rem 0.75rem; border-radius: 0.75rem; background-color: #18181b; border: 1px solid #27272a;">
+                          <div class="min-w-0">
+                            <p class="text-[10px] uppercase tracking-wider font-semibold text-zinc-500" style="margin: 0; font-size: 10px; text-transform: uppercase; color: #71717a;">PIN</p>
+                            <p class="text-xs font-mono text-zinc-100 mt-0.5 tracking-widest" style="margin: 0.125rem 0 0 0; font-size: 12px; font-family: ui-monospace, SFMono-Regular, monospace; color: #f4f4f5;">${pinRevealed ? escapeHtml(card.pin) : '••••••'}</p>
+                          </div>
+                          <div class="flex items-center gap-1.5 shrink-0" style="display: flex; align-items: center; gap: 0.375rem;">
+                            <button type="button" onclick="togglePinReveal('${card.id}')" class="px-2.5 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-xs font-semibold text-zinc-300 transition active:scale-95" style="padding: 0.375rem 0.625rem; border-radius: 0.5rem; background-color: #27272a; font-size: 12px; font-weight: 600; color: #d4d4d8;">
+                              ${pinRevealed ? 'Hide' : 'Show'}
+                            </button>
+                            <button type="button" onclick="copyText('${escapeHtml(card.pin).replace(/'/g, "\\'")}', 'PIN')" class="px-3 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-xs font-semibold text-zinc-200 transition active:scale-95" style="padding: 0.375rem 0.75rem; border-radius: 0.5rem; background-color: #27272a; font-size: 12px; font-weight: 600; color: #e4e4e7;">
+                              Copy
+                            </button>
+                          </div>
+                        </div>
+                      ` : ''}
+                    </div>
+                  ` : ''}
+
+                  <!-- Quick Subtract Spend Control -->
+                  ${!card.archived ? `
+                    <div class="rounded-xl bg-zinc-900/90 border border-zinc-800 p-3" style="border-radius: 0.75rem; background-color: #18181b; border: 1px solid #27272a; padding: 0.75rem;">
+                      <p class="text-[11px] font-semibold text-zinc-400 mb-2" style="margin: 0 0 0.5rem 0; font-size: 11px; font-weight: 600; color: #a1a1aa;">Quick Spend / Deduct</p>
+                      <div class="flex items-center gap-2" style="display: flex; align-items: center; gap: 0.5rem;">
+                        <div class="relative flex-1" style="position: relative; flex: 1;">
+                          <span class="absolute left-3 top-1/2 -translate-y-1/2 text-zinc-500 text-sm font-semibold" style="position: absolute; left: 0.75rem; top: 50%; transform: translateY(-50%); color: #71717a; font-size: 0.875rem; font-weight: 600;">$</span>
+                          <input id="deduct-${card.id}" type="number" step="0.01" min="0.01" placeholder="0.00" class="w-full pl-7 pr-3 py-2 rounded-xl bg-zinc-950 border border-zinc-800 text-white placeholder-zinc-600 text-sm tabular-nums focus:outline-none focus:ring-2 focus:ring-emerald-500/50" style="width: 100%; padding: 0.5rem 0.75rem 0.5rem 1.75rem; border-radius: 0.75rem; background-color: #09090b; border: 1px solid #27272a; color: #ffffff;" />
+                        </div>
+                        <button type="button" onclick="handleDeduct('${card.id}')" class="px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-zinc-950 text-sm font-bold transition active:scale-95 shrink-0" style="padding: 0.5rem 1rem; border-radius: 0.75rem; background-color: #10b981; color: #09090b; font-size: 0.875rem; font-weight: 700;">
+                          Deduct
+                        </button>
+                      </div>
+                    </div>
+                  ` : ''}
+
+                  <!-- Attachments (Photos / PDFs) -->
+                  ${attachments.length ? `
+                    <div>
+                      <p class="text-[11px] font-semibold text-zinc-400 mb-2" style="margin: 0 0 0.5rem 0; font-size: 11px; font-weight: 600; color: #a1a1aa;">Attachments (${attachments.length})</p>
+                      <div class="grid grid-cols-3 gap-2" style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.5rem;">
+                        ${attachments.map((att) => {
+                          if (att.type === 'application/pdf') {
+                            return `
+                              <a href="${att.dataUrl}" download="${escapeHtml(att.name)}" class="rounded-xl border border-zinc-700 bg-zinc-900 hover:bg-zinc-800 p-2 flex flex-col items-center justify-center text-center aspect-square transition" style="border-radius: 0.75rem; border: 1px solid #3f3f46; background-color: #18181b; padding: 0.5rem; display: flex; flex-direction: column; align-items: center; justify-content: center; aspect-ratio: 1/1; text-decoration: none;">
+                                <svg class="icon-svg w-7 h-7 text-rose-400 mb-1" width="28" height="28" style="width: 28px; height: 28px; flex-shrink: 0; color: #fb7185; margin-bottom: 0.25rem;" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                                  <path stroke-linecap="round" stroke-linejoin="round" d="M7 21h10a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1 0 0012.586 3H7a2 2 0 00-2 2v14a2 2 0 002 2z" />
+                                </svg>
+                                <span class="text-[10px] font-semibold text-zinc-200 line-clamp-1" style="font-size: 10px; font-weight: 600; color: #e4e4e7;">Open PDF</span>
+                              </a>
+                            `;
+                          }
+                          return `
+                            <button type="button" onclick="openLightbox('${card.id}', '${att.id}')" class="rounded-xl overflow-hidden border border-zinc-700 bg-zinc-900 aspect-square hover:ring-2 hover:ring-emerald-500/60 transition active:scale-95" style="border-radius: 0.75rem; overflow: hidden; border: 1px solid #3f3f46; background-color: #18181b; aspect-ratio: 1/1; padding: 0;">
+                              <img src="${att.dataUrl}" alt="${escapeHtml(att.name)}" class="w-full h-full object-cover" style="width: 100%; height: 100%; object-fit: cover;" />
+                            </button>
+                          `;
+                        }).join('')}
+                      </div>
+                    </div>
+                  ` : ''}
+
+                  <!-- Email Link & Notes -->
+                  ${card.emailLink ? `
+                    <a href="${escapeHtml(card.emailLink)}" target="_blank" rel="noopener noreferrer" class="flex items-center justify-center gap-2 w-full py-2.5 rounded-xl bg-sky-500/15 hover:bg-sky-500/25 border border-sky-500/30 text-sky-300 text-xs font-semibold transition" style="display: flex; align-items: center; justify-content: center; gap: 0.5rem; width: 100%; padding: 0.625rem; border-radius: 0.75rem; background-color: rgba(14,165,233,0.15); border: 1px solid rgba(14,165,233,0.3); color: #7dd3fc; font-size: 12px; font-weight: 600; text-decoration: none;">
+                      <svg class="icon-svg w-4 h-4" width="16" height="16" style="width: 16px; height: 16px; flex-shrink: 0; color: #7dd3fc;" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1" />
+                      </svg>
+                      Open Email / Redemption Link
+                    </a>
+                  ` : ''}
+
+                  ${card.notes ? `
+                    <div class="rounded-xl bg-zinc-900/70 border border-zinc-800/70 px-3 py-2.5" style="border-radius: 0.75rem; background-color: #18181b; border: 1px solid #27272a; padding: 0.625rem 0.75rem;">
+                      <p class="text-[10px] uppercase tracking-wider font-semibold text-zinc-500 mb-1" style="margin: 0 0 0.25rem 0; font-size: 10px; text-transform: uppercase; color: #71717a;">Notes</p>
+                      <p class="text-xs text-zinc-300 whitespace-pre-wrap leading-relaxed" style="margin: 0; font-size: 12px; color: #d4d4d8; white-space: pre-wrap;">${escapeHtml(card.notes)}</p>
+                    </div>
+                  ` : ''}
+
+                  <!-- Mini Transaction Log -->
+                  <div>
+                    <p class="text-[11px] font-semibold text-zinc-400 mb-1.5" style="margin: 0 0 0.375rem 0; font-size: 11px; font-weight: 600; color: #a1a1aa;">Transaction Log</p>
+                    ${transactions.length
+                      ? `<div class="rounded-xl bg-zinc-900/60 border border-zinc-800/70 divide-y divide-zinc-800/60 max-h-40 overflow-y-auto" style="border-radius: 0.75rem; background-color: #18181b; border: 1px solid #27272a; max-height: 10rem; overflow-y: auto;">
+                          ${transactions.slice().reverse().map((tx) => `
+                            <div class="flex items-center justify-between px-3 py-2 text-xs" style="display: flex; align-items: center; justify-content: space-between; padding: 0.5rem 0.75rem; font-size: 12px; border-bottom: 1px solid #27272a;">
+                              <span class="text-zinc-400" style="color: #a1a1aa;">${escapeHtml(tx.date)}</span>
+                              <span class="font-semibold tabular-nums ${tx.amount < 0 ? 'text-rose-400' : 'text-emerald-400'}" style="font-weight: 600; color: ${tx.amount < 0 ? '#fb7185' : '#34d399'};">
+                                ${tx.amount < 0 ? '-' : '+'}${formatCurrency(Math.abs(tx.amount))}
+                              </span>
+                            </div>
+                          `).join('')}
+                        </div>`
+                      : `<p class="text-[11px] text-zinc-600 italic" style="margin: 0; font-size: 11px; color: #52525b; font-style: italic;">No spends recorded yet.</p>`
+                    }
+                  </div>
+
+                  <!-- Action Buttons (Edit / Archive / Delete) -->
+                  <div class="grid grid-cols-3 gap-2 pt-1" style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.5rem; padding-top: 0.25rem;">
+                    <button type="button" onclick="openCardModal('${card.id}')" class="py-2 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-200 text-xs font-semibold transition active:scale-95" style="padding: 0.5rem; border-radius: 0.75rem; background-color: #27272a; color: #e4e4e7; font-size: 12px; font-weight: 600;">
+                      Edit
+                    </button>
+                    <button type="button" onclick="toggleArchiveCard('${card.id}')" class="py-2 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-200 text-xs font-semibold transition active:scale-95" style="padding: 0.5rem; border-radius: 0.75rem; background-color: #27272a; color: #e4e4e7; font-size: 12px; font-weight: 600;">
+                      ${card.archived ? 'Restore' : 'Archive'}
+                    </button>
+                    <button type="button" onclick="confirmDeleteCard('${card.id}')" class="py-2 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 text-rose-400 text-xs font-semibold border border-rose-500/20 transition active:scale-95" style="padding: 0.5rem; border-radius: 0.75rem; background-color: rgba(244,63,94,0.15); color: #fb7185; font-size: 12px; font-weight: 600; border: 1px solid rgba(244,63,94,0.25);">
+                      Delete
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      // Render barcode for expanded card if applicable
+      if (expandedCardId) {
+        const expCard = filtered.find((c) => c.id === expandedCardId);
+        if (expCard && expCard.cardNumber && expCard.cardNumber.trim()) {
+          renderBarcode(expCard.id, expCard.cardNumber.trim());
+        }
+      }
+    }
+
+    function renderBarcode(cardId, numberStr) {
+      const svgEl = document.getElementById(`barcode-${cardId}`);
+      if (!svgEl || typeof JsBarcode === 'undefined') return;
+      try {
+        JsBarcode(svgEl, numberStr, {
+          format: 'CODE128',
+          lineColor: '#000000',
+          background: '#FFFFFF',
+          width: 2,
+          height: 58,
+          displayValue: true,
+          fontSize: 13,
+          margin: 6,
+        });
+      } catch (err) {
+        console.warn('Barcode rendering skipped:', err);
+      }
+    }
+
+    function toggleAccordion(cardId) {
+      if (expandedCardId === cardId) {
+        expandedCardId = null;
+      } else {
+        expandedCardId = cardId;
+      }
+      renderCards();
+    }
+
+    function togglePinReveal(cardId) {
+      if (revealedPins.has(cardId)) revealedPins.delete(cardId);
+      else revealedPins.add(cardId);
+      renderCards();
+    }
+
+    // =========================================================================
+    // QUICK DEDUCT / ARCHIVE / DELETE
+    // =========================================================================
+    async function handleDeduct(cardId) {
+      const input = document.getElementById(`deduct-${cardId}`);
+      const amount = parseFloat(input.value);
+      if (isNaN(amount) || amount <= 0) {
+        showToast('Enter a valid amount', '!');
+        return;
+      }
+      const card = cards.find((c) => c.id === cardId);
+      if (!card) return;
+
+      const current = parseFloat(card.currentBalance) || 0;
+      const newBalance = Math.max(0, Math.round((current - amount) * 100) / 100);
+      card.currentBalance = newBalance;
+      if (!Array.isArray(card.transactions)) card.transactions = [];
+      card.transactions.push({
+        date: new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }),
+        amount: -amount,
+      });
+
+      await dbPutCard(card);
+      input.value = '';
+      renderCards();
+      showToast(`Deducted ${formatCurrency(amount)}`);
+
+      if (newBalance === 0 && !card.archived) {
+        const shouldArchive = await showConfirm(
+          'Balance is $0.00',
+          `You've spent all of ${card.storeName}. Move it to Archived?`,
+          'Archive',
+          'bg-emerald-500 hover:bg-emerald-400 text-zinc-950'
+        );
+        if (shouldArchive) {
+          card.archived = true;
+          await dbPutCard(card);
+          expandedCardId = null;
+          renderCards();
+          showToast('Card archived');
+        }
+      }
+    }
+
+    async function toggleArchiveCard(cardId) {
+      const card = cards.find((c) => c.id === cardId);
+      if (!card) return;
+      card.archived = !card.archived;
+      await dbPutCard(card);
+      expandedCardId = null;
+      renderCards();
+      showToast(card.archived ? 'Card archived' : 'Card restored');
+    }
+
+    async function confirmDeleteCard(cardId) {
+      const card = cards.find((c) => c.id === cardId);
+      if (!card) return;
+      const ok = await showConfirm(
+        'Delete Gift Card?',
+        `Permanently delete ${card.storeName} and its attachments?`,
+        'Delete',
+        'bg-rose-500 hover:bg-rose-400 text-white'
+      );
+      if (!ok) return;
+      await dbDeleteCard(cardId);
+      cards = cards.filter((c) => c.id !== cardId);
+      expandedCardId = null;
+      renderCards();
+      showToast('Card deleted');
+    }
+
+    // =========================================================================
+    // ADD / EDIT MODAL
+    // =========================================================================
+    function renderColorSwatches() {
+      const wrap = document.getElementById('colorSwatches');
+      wrap.innerHTML = ACCENT_COLORS.map((color) => `
+        <button
+          type="button"
+          onclick="selectAccentColor('${color}')"
+          class="w-7 h-7 rounded-full transition transform active:scale-90 ${selectedAccentColor === color ? 'ring-2 ring-white ring-offset-2 ring-offset-[#121216] scale-110' : 'opacity-80 hover:opacity-100'}"
+          style="width: 28px; height: 28px; border-radius: 9999px; background-color: ${color}; border: ${selectedAccentColor === color ? '2px solid #ffffff' : '2px solid transparent'};"
+          aria-label="Color ${color}"
+        ></button>
+      `).join('');
+    }
+
+    function selectAccentColor(color) {
+      selectedAccentColor = color;
+      renderColorSwatches();
+    }
+
+    function setCardType(type) {
+      selectedCardType = type;
+      const phys = document.getElementById('typeBtnPhysical');
+      const dig = document.getElementById('typeBtnDigital');
+      if (type === 'physical') {
+        phys.className = 'py-2 rounded-lg text-xs font-semibold transition bg-zinc-800 text-white shadow';
+        phys.style.backgroundColor = '#27272a';
+        phys.style.color = '#ffffff';
+        dig.className = 'py-2 rounded-lg text-xs font-semibold transition text-zinc-400 hover:text-zinc-200';
+        dig.style.backgroundColor = 'transparent';
+        dig.style.color = '#a1a1aa';
+      } else {
+        dig.className = 'py-2 rounded-lg text-xs font-semibold transition bg-zinc-800 text-white shadow';
+        dig.style.backgroundColor = '#27272a';
+        dig.style.color = '#ffffff';
+        phys.className = 'py-2 rounded-lg text-xs font-semibold transition text-zinc-400 hover:text-zinc-200';
+        phys.style.backgroundColor = 'transparent';
+        phys.style.color = '#a1a1aa';
+      }
+    }
+
+    function toggleInputPinVisibility() {
+      const inp = document.getElementById('inputPin');
+      inp.type = inp.type === 'password' ? 'text' : 'password';
+    }
+
+    function syncCurrentBalanceIfNew() {
+      if (isEditing) return;
+      const initVal = document.getElementById('inputInitialBalance').value;
+      document.getElementById('inputCurrentBalance').value = initVal;
+    }
+
+    function openCardModal(cardId = null) {
+      const modal = document.getElementById('cardModal');
+      document.getElementById('cardForm').reset();
+      document.getElementById('inputPin').type = 'password';
+
+      if (cardId) {
+        const card = cards.find((c) => c.id === cardId);
+        if (!card) return;
+        isEditing = true;
+        document.getElementById('cardModalTitle').textContent = 'Edit Gift Card';
+        document.getElementById('editCardId').value = card.id;
+        document.getElementById('inputStoreName').value = card.storeName || '';
+        setCardType(card.type || 'physical');
+        document.getElementById('inputInitialBalance').value = card.initialBalance ?? '';
+        document.getElementById('inputCurrentBalance').value = card.currentBalance ?? '';
+        document.getElementById('inputLocation').value = card.location || '';
+        document.getElementById('inputExpiration').value = card.expiration || '';
+        document.getElementById('inputCardNumber').value = card.cardNumber || '';
+        document.getElementById('inputPin').value = card.pin || '';
+        document.getElementById('inputEmailLink').value = card.emailLink || '';
+        document.getElementById('inputNotes').value = card.notes || '';
+        selectedAccentColor = card.color || ACCENT_COLORS[0];
+        pendingAttachments = Array.isArray(card.attachments) ? [...card.attachments] : [];
+      } else {
+        isEditing = false;
+        document.getElementById('cardModalTitle').textContent = 'Add Gift Card';
+        document.getElementById('editCardId').value = '';
+        setCardType('physical');
+        selectedAccentColor = ACCENT_COLORS[0];
+        pendingAttachments = [];
+      }
+
+      renderColorSwatches();
+      renderPendingAttachments();
+      modal.classList.remove('hidden');
+    }
+
+    function closeCardModal() {
+      document.getElementById('cardModal').classList.add('hidden');
+    }
+
+    async function handleSaveCard(e) {
+      e.preventDefault();
+      const storeName = document.getElementById('inputStoreName').value.trim();
+      if (!storeName) return;
+
+      const currentBalance = parseFloat(document.getElementById('inputCurrentBalance').value) || 0;
+      const initialRaw = document.getElementById('inputInitialBalance').value;
+      const initialBalance = initialRaw !== '' ? parseFloat(initialRaw) : currentBalance;
+
+      const editId = document.getElementById('editCardId').value;
+      const existing = editId ? cards.find((c) => c.id === editId) : null;
+
+      const cardObj = {
+        id: existing ? existing.id : generateId(),
+        storeName,
+        type: selectedCardType,
+        location: document.getElementById('inputLocation').value.trim(),
+        initialBalance,
+        currentBalance,
+        cardNumber: document.getElementById('inputCardNumber').value.trim(),
+        pin: document.getElementById('inputPin').value.trim(),
+        emailLink: document.getElementById('inputEmailLink').value.trim(),
+        expiration: document.getElementById('inputExpiration').value,
+        notes: document.getElementById('inputNotes').value.trim(),
+        color: selectedAccentColor,
+        attachments: [...pendingAttachments],
+        transactions: existing && Array.isArray(existing.transactions) ? existing.transactions : [],
+        archived: existing ? !!existing.archived : false,
+        updatedAt: Date.now(),
+      };
+
+      await dbPutCard(cardObj);
+      if (existing) {
+        const idx = cards.findIndex((c) => c.id === existing.id);
+        cards[idx] = cardObj;
+      } else {
+        cards.push(cardObj);
+      }
+
+      closeCardModal();
+      renderCards();
+      showToast(existing ? 'Card updated' : 'Card saved');
+    }
+
+    // =========================================================================
+    // LIGHTBOX VIEWER
+    // =========================================================================
+    function openLightbox(cardId, attId) {
+      const card = cards.find((c) => c.id === cardId);
+      if (!card || !Array.isArray(card.attachments)) return;
+      const att = card.attachments.find((a) => a.id === attId);
+      if (!att) return;
+
+      document.getElementById('lightboxTitle').textContent = `${card.storeName} — ${att.name}`;
+      document.getElementById('lightboxImg').src = att.dataUrl;
+      lightboxWhiteBg = false;
+      applyLightboxBg();
+      const modal = document.getElementById('lightboxModal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+      modal.style.display = 'flex';
+    }
+
+    function closeLightbox() {
+      const modal = document.getElementById('lightboxModal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+      modal.style.display = 'none';
+    }
+
+    function toggleLightboxBg() {
+      lightboxWhiteBg = !lightboxWhiteBg;
+      applyLightboxBg();
+    }
+
+    function applyLightboxBg() {
+      const stage = document.getElementById('lightboxStage');
+      const btn = document.getElementById('lightboxBgToggle');
+      if (lightboxWhiteBg) {
+        stage.classList.remove('bg-black');
+        stage.classList.add('bg-white');
+        stage.style.backgroundColor = '#ffffff';
+        btn.textContent = 'Dark BG';
+        btn.className = 'px-3 py-1.5 rounded-lg bg-zinc-900 text-white text-xs font-bold shadow border border-zinc-700 transition active:scale-95';
+        btn.style.backgroundColor = '#18181b';
+        btn.style.color = '#ffffff';
+      } else {
+        stage.classList.remove('bg-white');
+        stage.classList.add('bg-black');
+        stage.style.backgroundColor = '#000000';
+        btn.textContent = 'White BG';
+        btn.className = 'px-3 py-1.5 rounded-lg bg-white text-zinc-950 text-xs font-bold shadow transition active:scale-95';
+        btn.style.backgroundColor = '#ffffff';
+        btn.style.color = '#09090b';
+      }
+    }
+
+    // =========================================================================
+    // BACKUP & RESTORE (JSON)
+    // =========================================================================
+    function openBackupModal() {
+      updateBackupLabels();
+      document.getElementById('backupModal').classList.remove('hidden');
+    }
+
+    function closeBackupModal() {
+      document.getElementById('backupModal').classList.add('hidden');
+    }
+
+    async function exportBackup() {
+      try {
+        const allCards = await dbGetAllCards();
+        const payload = {
+          version: 1,
+          exportedAt: new Date().toISOString(),
+          cards: allCards,
+        };
+        const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        const dateStr = new Date().toISOString().slice(0, 10);
+        a.href = url;
+        a.download = `gift-card-vault-backup-${dateStr}.json`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+
+        await dbSetMeta('lastBackup', Date.now());
+        await updateBackupLabels();
+        showToast('Backup exported');
+      } catch (err) {
+        console.error('Export failed:', err);
+        showToast('Export failed', '!');
+      }
+    }
+
+    function triggerImport() {
+      document.getElementById('importFileInput').click();
+    }
+
+    async function handleImportFile(event) {
+      const file = event.target.files?.[0];
+      event.target.value = '';
+      if (!file) return;
+      try {
+        const text = await file.text();
+        const data = JSON.parse(text);
+        const importedCards = Array.isArray(data) ? data : (Array.isArray(data.cards) ? data.cards : null);
+        if (!importedCards) {
+          showToast('Invalid backup file', '!');
+          return;
+        }
+        const ok = await showConfirm(
+          'Import Backup?',
+          `Import ${importedCards.length} gift card(s)? Existing cards with matching IDs will be updated.`,
+          'Import',
+          'bg-emerald-500 hover:bg-emerald-400 text-zinc-950'
+        );
+        if (!ok) return;
+
+        for (const c of importedCards) {
+          if (c && c.id && c.storeName) {
+            await dbPutCard(c);
+          }
+        }
+        cards = await dbGetAllCards();
+        renderCards();
+        showToast(`Imported ${importedCards.length} card(s)`);
+      } catch (err) {
+        console.error('Import error:', err);
+        showToast('Could not read backup file', '!');
+      }
+    }
+
+    window.addEventListener('DOMContentLoaded', initApp);
+  </script>
+</body>
+</html>
